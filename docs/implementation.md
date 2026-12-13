@@ -22,3 +22,6 @@ The original PRD stays the source of truth. This repository is public; only tech
 ## Security
 No real data in preview. No client secrets. Schema deliberately grants authenticated owner/admin read-only until server-side authorization is implemented. No automatic deployment of database changes.
 Official RLS guidance: https://supabase.com/docs/guides/database/postgres/row-level-security
+
+## V0.2 additions
+Pilot page and same-origin API, draft migration for bootstrap, membership-based RLS, versioning, metadata audit and one internal follow-up on manual lead insert. Disabled by default; database not provisioned and migration not executed. External providers and billing are still unimplemented. See pilot.md for acceptance gates.

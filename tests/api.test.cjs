@@ -1,0 +1,6 @@
+const test=require('node:test');const assert=require('node:assert/strict');const api=require('../api/crm.js');
+const tenant='11111111-1111-4111-8111-111111111111';
+function response(){return {code:200,headers:{},setHeader(k,v){this.headers[k]=v},status(n){this.code=n;return this},json(v){this.value=v;return this}}}
+function request(op,method='GET',more={}){return {method,query:{op,tenant,...more.query},headers:{host:'example.invalid',origin:'https://example.invalid',...more.headers},body:more.body}}
+test('unconfigured API fails closed',async()=>{delete process.env.CRM_PILOT_ENABLED;let r=response();await api(request('health'),r);assert.deepEqual(r.value,{configured:false,mode:'demo-only'});r=response();await api(request('list'),r);assert.equal(r.code,503)});
+test('configured API requires auth and exact origin before upstream',async()=>{process.env.CRM_PILOT_ENABLED='true';process.env.SUPABASE_URL='https://example.supabase.co';process.env.SUPABASE_PUBLISHABLE_KEY='sb_publishable_TEST_NOT_REAL';let r=response();await api(request('list'),r);assert.equal(r.code,401);r=response();await api(request('create','POST',{headers:{origin:'https://other.invalid'}}),r);assert.equal(r.code,403);delete process.env.CRM_PILOT_ENABLED});

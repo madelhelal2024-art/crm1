@@ -25,3 +25,6 @@ Official RLS guidance: https://supabase.com/docs/guides/database/postgres/row-le
 
 ## V0.2 additions
 Pilot page and same-origin API, draft migration for bootstrap, membership-based RLS, versioning, metadata audit and one internal follow-up on manual lead insert. Disabled by default; database not provisioned and migration not executed. External providers and billing are still unimplemented. See pilot.md for acceptance gates.
+
+## V0.3 additions
+Reporting RPC with RLS, UTC period filters and per-currency won values; stage history; restricted insert columns and server-maintained close timestamps. Pilot has a reporting screen and stage-history dialog. No live database validation yet.

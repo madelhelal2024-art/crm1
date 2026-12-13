@@ -1,5 +1,5 @@
 # Pilot V0.2 — setup and release gates
-1. Provision a dedicated Supabase development project with owner approval (no existing project was visible). Apply foundation.sql then pilot.sql on a fresh database. Review errors and run Supabase security advisors.
+1. Provision a dedicated Supabase development project with owner approval (no existing project was visible). Apply foundation.sql then pilot.sql then reporting.sql on a fresh database. Review errors and run Supabase security advisors.
 2. Create two verified test users via authorized Supabase administration. Enable password policy, rate limits, email confirmations. No user-facing registration, team invitation, reset or MFA workflow in this pilot yet.
 3. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the Vercel development/preview environment. Do not use secret/service-role keys. CRM_PILOT_ENABLED defaults false. Enable only for the isolated pilot after negative tests.
 4. Open /pilot.html. Login, bootstrap workspace, create contacts and lead (one follow-up task), create deal, update record, check audit. Tokens live in memory, no persistent storage; reload requires sign-in.
@@ -7,3 +7,5 @@
 6. Pilot API supports manual CRUD (no hard deletes), pagination, own/workspace scope, and audit metadata. Managers use own scope pending team schema. Direct database writes still need concurrency review; API uses version filters. No production release or customer onboarding authorized.
 7. P0 remaining: teams/invitations/MFA and recovery, contact merge and structured custom fields, multiple pipelines and stage history, full routing and durable event queue, WhatsApp + Meta OAuth/webhooks, import/export, reports, billing entitlements, super admin, privacy/recovery/performance and accessibility QA. External provider accounts and approved credentials required. No simulated send/payment marked successful.
 Docs: https://supabase.com/docs/guides/database/postgres/row-level-security ; https://supabase.com/docs/guides/auth/passwords
+
+V0.3 reporting tests: same-tenant date range counts, zero-denominator win rate, separate currencies, UTC range end, unauthorized tenant report/history, server-owned closing timestamp and immutable history. These require a real isolated database.

@@ -1,8 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let lang='ar',token=null,tenant=null,workspaces=[],page='contacts',rows=[],offset=0,selected=null,loading=false,generation=0;
+let lang='ar',token=null,tenant=null,workspaces=[],page='reports',rows=[],offset=0,selected=null,loading=false,generation=0;
 const tr=(a,b)=>lang==='ar'?a:b;
-const modules=[['contacts','جهات الاتصال','Contacts'],['leads','العملاء المحتملون','Leads'],['deals','الصفقات','Deals'],['tasks','المتابعات','Tasks'],['audit','سجل التدقيق','Audit']];
+const modules=[['reports','التقارير','Reports'],['contacts','جهات الاتصال','Contacts'],['leads','العملاء المحتملون','Leads'],['deals','الصفقات','Deals'],['tasks','المتابعات','Tasks'],['audit','سجل التدقيق','Audit']];
 const fields={
  contacts:[['name','الاسم','Name','text',true],['email','البريد','Email','email'],['phone_e164','الهاتف الدولي','E.164 phone','tel'],['company_name','الشركة','Company'],['source','المصدر','Source'],['notes','ملاحظات','Notes'],['contact_consent','موافقة التواصل','Consent','select',true,['unknown','granted','withdrawn']]],
  leads:[['title','العنوان','Title','text',true],['contact_id','معرف جهة الاتصال (اختياري)','Contact ID (optional)'],['source','المصدر','Source'],['status','الحالة','Status','select',true,['new','working','qualified','disqualified','converted']],['disqualification_reason','سبب الاستبعاد','Disqualification reason']],
@@ -13,8 +13,8 @@ function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefine
 function btn(text,fn,cls='secondary'){let b=el('button',text,cls);b.type='button';b.onclick=fn;return b}
 function report(e){$('alert').textContent=String(e.message||e);$('alert').hidden=false}
 function clear(){ $('alert').hidden=true; }
-async function api(op,{kind,method='GET',data,off=0}={}){
- const q=new URLSearchParams({op,...(tenant?{tenant}:{}),...(kind?{kind,offset:String(off)}:{})});
+async function api(op,{kind,method='GET',data,off=0,params={}}={}){
+ const q=new URLSearchParams({op,...(tenant?{tenant}:{}),...(kind?{kind,offset:String(off)}:{}),...params});
  const r=await fetch('/api/crm?'+q,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(data?{body:JSON.stringify(data)}:{})});
  const j=await r.json();if(!r.ok){if(r.status===401&&token)reset();throw Error(j.error||'Request failed')}return j
 }
@@ -23,17 +23,31 @@ function localTime(v){if(!v)return '';const d=new Date(v);if(!Number.isFinite(d.
 function labels(){document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';$('language').textContent=lang==='ar'?'EN':'عربي';$('loginTitle').textContent=tr('تسجيل الدخول','Sign in');$('loginButton').textContent=tr('دخول','Sign in');$('logout').textContent=tr('خروج','Sign out');$('workspaceTitle').textContent=tr('الشركة','Workspace');$('title').textContent=tr('مساحة العمل الآمنة','Secure workspace')}
 function nav(){ $('modules').replaceChildren();if(!tenant)return;for(const [id,a,b] of modules){const n=btn(tr(a,b),()=>{page=id;offset=0;load()},id===page?'active':'');$('modules').append(n)}}
 async function getWorkspaces(){const g=++generation;const v=await api('workspaces');if(g!==generation)return;workspaces=v;tenant=workspaces[0]?.tenant_id||null;$('workspaceBox').hidden=false;$('loginBox').hidden=true;$('logout').hidden=false;$('workspace').replaceChildren(...workspaces.map(w=>{let n=el('option',w.tenants?.name||w.tenant_id);n.value=w.tenant_id;return n}));$('bootstrap').hidden=!!tenant;$('workspace').disabled=!tenant;offset=0;if(tenant)await load();else nav()}
-async function load(){const g=++generation;loading=true;clear();nav();$('content').replaceChildren(el('p',tr('جار التحميل…','Loading…')));try{const v=await api(page==='audit'?'audit':'list',{kind:page,off:offset});if(g!==generation)return;rows=v;render()}catch(e){if(g===generation){$('content').replaceChildren();report(e)}}finally{if(g===generation)loading=false}}
-function render(){nav();const root=$('content');root.replaceChildren();if(!tenant)return;const p=el('article',undefined,'panel');const head=el('div',undefined,'toolbar');head.append(el('h2',tr(...modules.find(n=>n[0]===page).slice(1))));const role=workspaces.find(w=>w.tenant_id===tenant)?.role;const writable=['owner','admin','manager','agent'].includes(role)&&workspaces.find(w=>w.tenant_id===tenant)?.tenants?.status!=='suspended'&&page!=='audit';if(writable)head.append(btn(tr('+ إضافة','+ Add'),()=>edit(null),''));head.append(btn(tr('تحديث','Reload'),()=>load()));p.append(head);
+let fromDate=new Date(Date.now()-29*86400000).toISOString().slice(0,10),toDate=new Date().toISOString().slice(0,10);
+async function load(){const g=++generation;loading=true;clear();nav();$('content').replaceChildren(el('p',tr('جار التحميل…','Loading…')));try{const end=new Date(toDate+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+1);const v=page==='reports'?await api('report',{params:{from:fromDate+'T00:00:00Z',to:end.toISOString()}}):await api(page==='audit'?'audit':'list',{kind:page,off:offset});if(g!==generation)return;rows=v;render()}catch(e){if(g===generation){$('content').replaceChildren();report(e)}}finally{if(g===generation)loading=false}}
+function render(){nav();const root=$('content');root.replaceChildren();if(!tenant)return;if(page==='reports'){renderReport(root);return}const p=el('article',undefined,'panel');const head=el('div',undefined,'toolbar');head.append(el('h2',tr(...modules.find(n=>n[0]===page).slice(1))));const role=workspaces.find(w=>w.tenant_id===tenant)?.role;const writable=['owner','admin','manager','agent'].includes(role)&&workspaces.find(w=>w.tenant_id===tenant)?.tenants?.status!=='suspended'&&page!=='audit';if(writable)head.append(btn(tr('+ إضافة','+ Add'),()=>edit(null),''));head.append(btn(tr('تحديث','Reload'),()=>load()));p.append(head);
  const wrap=el('div',undefined,'table-wrap'),table=el('table'),thead=el('thead'),hr=el('tr'),body=el('tbody');
  const cols=page==='audit'?[['entity','الكيان','Entity'],['action','الإجراء','Action'],['occurred_at','الوقت','Time']]:fields[page].filter(f=>!['notes','loss_reason','disqualification_reason','contact_id','deal_id'].includes(f[0])).slice(0,6);
  for(const f of cols)hr.append(el('th',tr(f[1],f[2])));hr.append(el('th','ID'));if(writable)hr.append(el('th',tr('إجراء','Action')));thead.append(hr);table.append(thead);
- for(const r of rows){const row=el('tr');for(const f of cols)row.append(el('td',String(r[f[0]]??'—')));row.append(el('td',String(r.id)));if(writable){const td=el('td');td.append(btn(tr('تعديل','Edit'),()=>edit(r)));row.append(td)}body.append(row)}
+ for(const r of rows){const row=el('tr');for(const f of cols)row.append(el('td',String(r[f[0]]??'—')));row.append(el('td',String(r.id)));if(writable){const td=el('td');td.append(btn(tr('تعديل','Edit'),()=>edit(r)));if(page==='deals')td.append(btn(tr('السجل','History'),()=>history(r.id)));row.append(td)}body.append(row)}
  table.append(body);wrap.append(table);p.append(wrap);if(!rows.length)p.append(el('div',tr('لا توجد نتائج','No records'),'empty'));
  if(page!=='audit'){const controls=el('div',undefined,'page-controls');const prev=btn(tr('السابق','Previous'),()=>{offset=Math.max(0,offset-100);load()}),next=btn(tr('التالي','Next'),()=>{offset+=100;load()});prev.disabled=offset===0;next.disabled=rows.length<100;controls.append(prev,el('span',String(offset+1)+'–'+String(offset+rows.length)),next);p.append(controls)}
  root.append(p);
 }
-function edit(r){selected={row:r,kind:page,tenant};$('editorTitle').textContent=tr(r?'تعديل':'إضافة',r?'Edit':'Add');$('fields').replaceChildren();
+function renderReport(root){
+ const panel=el('article',undefined,'panel');panel.append(el('h2',tr('تقارير المبيعات','Sales reports')));
+ const form=el('form',undefined,'toolbar');
+ const from=el('input'),to=el('input');from.type=to.type='date';from.value=fromDate;to.value=toDate;from.required=to.required=true;
+ from.setAttribute('aria-label',tr('من','From'));to.setAttribute('aria-label',tr('إلى','To'));
+ const apply=el('button',tr('تطبيق','Apply'));form.append(from,to,apply);form.onsubmit=e=>{e.preventDefault();fromDate=from.value;toDate=to.value;load()};panel.append(form);
+ panel.append(el('p',tr('المدى بالتوقيت العالمي UTC. الصفقات المفتوحة والمهام المتأخرة تعكسان الحالة الحالية.','UTC dates. Open deals and overdue tasks reflect current status.'),'muted'));
+ const cards=el('div',undefined,'cards');const total=Number(rows.won)+Number(rows.lost);
+ for(const [label,val] of [[tr('جهات جديدة','New contacts'),rows.new_contacts],[tr('عملاء محتملون جدد','New leads'),rows.new_leads],[tr('صفقات مفتوحة','Open deals'),rows.open_deals],[tr('مهام متأخرة','Overdue tasks'),rows.overdue_tasks],[tr('صفقات رابحة','Won deals'),rows.won],[tr('صفقات خاسرة','Lost deals'),rows.lost],[tr('نسبة الفوز','Win rate'),total?Math.round(Number(rows.won)/total*100)+'%':'—']]){const c=el('div',undefined,'card');c.append(el('small',label),el('strong',String(val??0)));cards.append(c)}
+ panel.append(cards);
+ for(const [label,items,fmt] of [[tr('قيمة الصفقات الرابحة حسب العملة','Won value by currency'),rows.won_values,r=>r.currency+': '+new Intl.NumberFormat(lang==='ar'?'ar-EG':'en-US',{maximumFractionDigits:2}).format(r.amount)],[tr('مراحل الصفقات الحالية','Current pipeline'),rows.pipeline,r=>r.stage+': '+r.count],[tr('مصادر العملاء المحتملين','Lead sources'),rows.sources,r=>r.source+': '+r.count]]){const h=el('h2',label);panel.append(h);if(!items?.length)panel.append(el('p','—'));else for(const item of items)panel.append(el('p',fmt(item),'activity'))}root.append(panel)
+}
+async function history(id){const g=generation;try{const data=await api('stage_history',{params:{id}});if(g!==generation)return;$('editorTitle').textContent=tr('سجل المراحل','Stage history');$('fields').replaceChildren(...(data.length?data.map(r=>el('p',(r.old_stage||'—')+' → '+r.new_stage+' · '+new Date(r.occurred_at).toLocaleString())):[el('p','—')]));$('save').hidden=true;selected=null;$('editor').showModal()}catch(e){report(e)}}
+function edit(r){$('save').hidden=false;selected={row:r,kind:page,tenant};$('editorTitle').textContent=tr(r?'تعديل':'إضافة',r?'Edit':'Add');$('fields').replaceChildren();
  for(const [key,a,b,type='text',required=false,options] of fields[page]){const label=el('label',tr(a,b));label.htmlFor='f-'+key;let input=el(options?'select':'input');input.id='f-'+key;input.name=key;input.required=required;
  if(options){for(const o of options){const opt=el('option',o);opt.value=o;input.append(opt)}}else{input.type=type;if(type==='number'){input.min='0';input.step='0.01'}else input.maxLength=key==='notes'?4000:160}
  input.value=type==='datetime-local'?localTime(r?.[key]||new Date(Date.now()+86400000).toISOString()):String(r?.[key]??(key==='currency'?workspaces.find(w=>w.tenant_id===tenant)?.tenants?.currency||'EGP':key==='source'?'Manual':key==='amount'?0:options?.[0]||''));$('fields').append(label,input)}

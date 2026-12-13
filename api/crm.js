@@ -3,7 +3,7 @@
 const resources={
  contacts:['name','email','phone_e164','phone_original','company_name','source','notes','contact_consent','archived_at'],
  leads:['title','contact_id','source','status','disqualification_reason'],
- deals:['title','contact_id','stage','amount','currency','loss_reason','closed_at'],
+ deals:['title','contact_id','stage','amount','currency','loss_reason'],
  tasks:['title','contact_id','deal_id','due_at','status','priority']
 };
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -45,6 +45,16 @@ module.exports=async(req,res)=>{
   const tenant=String(req.query.tenant||'');
   if(!uuid.test(tenant))return res.status(400).json({error:'Invalid workspace'});
   if(op==='audit'&&req.method==='GET')return res.json(await upstream('/rest/v1/crm_audit?tenant_id=eq.'+tenant+'&order=occurred_at.desc&limit=100'));
+  if(op==='report'&&req.method==='GET'){
+   const from=String(req.query.from||''),to=String(req.query.to||'');
+   const start=Date.parse(from),end=Date.parse(to);
+   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end-start>366*86400000)return res.status(400).json({error:'Invalid date range'});
+   return res.json(await upstream('/rest/v1/rpc/crm_report','POST',{p_tenant:tenant,p_from:new Date(start).toISOString(),p_to:new Date(end).toISOString()}));
+  }
+  if(op==='stage_history'&&req.method==='GET'){
+   const id=String(req.query.id||'');if(!uuid.test(id))return res.status(400).json({error:'Invalid deal'});
+   return res.json(await upstream('/rest/v1/deal_stage_history?tenant_id=eq.'+tenant+'&deal_id=eq.'+id+'&order=occurred_at.desc&limit=100'));
+  }
   const kind=String(req.query.kind||'');if(!Object.hasOwn(resources,kind))return res.status(400).json({error:'Unknown resource'});
   const base='/rest/v1/'+kind;
   if(op==='list'&&req.method==='GET'){
@@ -53,7 +63,6 @@ module.exports=async(req,res)=>{
    return res.json(await upstream(base+'?tenant_id=eq.'+tenant+'&order=created_at.desc,id.asc&limit=100&offset='+offset+(kind==='contacts'?'&archived_at=is.null':'')));
   }
   const data={};for(const k of resources[kind])if(Object.hasOwn(body,k))data[k]=body[k];
-  if(kind==='deals'&&data.stage){data.closed_at=['won','lost'].includes(data.stage)?new Date().toISOString():null}
   if(op==='create'&&req.method==='POST'){
    const r=await upstream(base,'POST',{...data,tenant_id:tenant,owner_id:u.id},'return=representation');return res.status(201).json(r[0]);
   }
